@@ -1,0 +1,22 @@
+{
+  "files.associations": {
+    "*.vert": "glsl",
+    "*.frag": "glsl",
+    "*.spv": "binary"
+  },
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
+  "cmake.buildDirectory": "${workspaceFolder}/build",
+  "cmake.sourceDirectory": "${workspaceFolder}",
+  "cmake.configureOnOpen": false,
+  "files.exclude": {
+    "**/build/CMakeFiles": true,
+    "**/build/CMakeCache.txt": true,
+    "**/build/cmake_install.cmake": true,
+    "**/build/Makefile": true
+  },
+  "search.exclude": {
+    "**/build/CMakeFiles": true,
+    "**/*.spv": true
+  }
+}

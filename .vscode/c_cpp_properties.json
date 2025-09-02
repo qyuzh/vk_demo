@@ -1,0 +1,24 @@
+{
+  "configurations": [
+    {
+      "name": "Linux",
+      "includePath": [
+        "${workspaceFolder}/**",
+        "${workspaceFolder}/src",
+        "/usr/include/vulkan",
+        "/usr/include/GLFW",
+        "/usr/include/x86_64-linux-gnu",
+        "/usr/include",
+        "/usr/local/include"
+      ],
+      "defines": ["GLFW_INCLUDE_VULKAN", "VK_USE_PLATFORM_XLIB_KHR"],
+      "compilerPath": "/usr/bin/gcc",
+      "cStandard": "c11",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "linux-gcc-x64",
+      "compileCommands": "${workspaceFolder}/build/compile_commands.json",
+      "configurationProvider": "ms-vscode.cmake-tools"
+    }
+  ],
+  "version": 4
+}
