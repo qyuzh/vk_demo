@@ -1,6 +1,6 @@
 # Vulkan Red Circle Demo
 
-A simple C application that renders a red circle using Vulkan API.
+A simple C application that renders an animated red circle using Vulkan API. The circle's radius changes smoothly every second, creating a pulsing animation effect.
 
 ## Prerequisites
 
@@ -92,8 +92,10 @@ cd build
 - Creates a Vulkan instance with validation layers (in debug mode)
 - Sets up a window using GLFW
 - Initializes Vulkan graphics pipeline
-- Renders a red circle made of triangles
-- Handles basic window events
+- Renders an animated red circle made of triangles
+- **Animates the circle radius** - smoothly changes size every second using a sine wave
+- Updates vertex buffer in real-time for smooth animation
+- Handles basic window events and resizing
 
 ## Project Structure
 
@@ -168,6 +170,15 @@ This should display information about your Vulkan installation and available dev
 - Uses indexed drawing for efficient GPU memory usage
 - Vertex data is uploaded to GPU using staging buffers
 - Fragment shader outputs solid red color (RGB: 1.0, 0.0, 0.0)
+
+### Animation System
+
+- **Real-time radius animation**: Circle radius changes smoothly every second
+- **Sine wave interpolation**: Uses mathematical sine function for smooth transitions
+- **Dynamic vertex buffer updates**: Recreates and uploads vertex data each animation frame
+- **Time-based animation**: Uses GLFW timer for consistent animation timing
+- **Configurable range**: Radius animates between 0.1 and 0.8 (configurable via constants)
+- **GPU synchronization**: Ensures proper synchronization when updating vertex buffers
 
 ### Vulkan Features Used
 

@@ -3,15 +3,19 @@
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <vulkan/vulkan.h>
 
 #define MAX_FRAMES_IN_FLIGHT 2
 #define CIRCLE_SEGMENTS 64
+#define MIN_RADIUS 0.1f
+#define MAX_RADIUS 0.8f
 
 typedef struct {
   float position[2];
@@ -49,6 +53,8 @@ typedef struct {
   uint32_t swapChainImageCount;
   uint32_t vertexCount;
   uint32_t indexCount;
+  double lastRadiusUpdate;
+  float currentRadius;
 } VulkanRenderer;
 
 // Function declarations
@@ -57,6 +63,8 @@ void drawFrame(VulkanRenderer *renderer);
 void cleanupVulkan(VulkanRenderer *renderer);
 void createVertexBuffer(VulkanRenderer *renderer);
 void createIndexBuffer(VulkanRenderer *renderer);
+void updateVertexBuffer(VulkanRenderer *renderer, float radius);
+void updateCircleRadius(VulkanRenderer *renderer);
 uint32_t findMemoryType(VulkanRenderer *renderer, uint32_t typeFilter,
                         VkMemoryPropertyFlags properties);
 

@@ -905,8 +905,8 @@ void createVertexBuffer(VulkanRenderer *renderer) {
   // Center vertex
   vertices[0] = (Vertex){{0.0f, 0.0f}};
 
-  // Circle vertices
-  float radius = 0.5f;
+  // Circle vertices - use current radius
+  float radius = renderer->currentRadius;
   for (int i = 0; i < CIRCLE_SEGMENTS; i++) {
     float angle = 2.0f * M_PI * i / CIRCLE_SEGMENTS;
     vertices[i + 1] = (Vertex){{radius * cosf(angle), radius * sinf(angle)}};
@@ -971,6 +971,96 @@ void createVertexBuffer(VulkanRenderer *renderer) {
   vkFreeMemory(renderer->device, stagingBufferMemory, NULL);
 
   free(vertices);
+}
+
+void updateVertexBuffer(VulkanRenderer *renderer, float radius) {
+  // Create new circle vertices with updated radius
+  Vertex *vertices = malloc((CIRCLE_SEGMENTS + 1) * sizeof(Vertex));
+
+  // Center vertex
+  vertices[0] = (Vertex){{0.0f, 0.0f}};
+
+  // Circle vertices with new radius
+  for (int i = 0; i < CIRCLE_SEGMENTS; i++) {
+    float angle = 2.0f * M_PI * i / CIRCLE_SEGMENTS;
+    vertices[i + 1] = (Vertex){{radius * cosf(angle), radius * sinf(angle)}};
+  }
+
+  VkDeviceSize bufferSize = sizeof(Vertex) * renderer->vertexCount;
+
+  // Update the vertex buffer data
+  VkBuffer stagingBuffer;
+  VkDeviceMemory stagingBufferMemory;
+  createBuffer(renderer, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                   VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+               &stagingBuffer, &stagingBufferMemory);
+
+  void *data;
+  vkMapMemory(renderer->device, stagingBufferMemory, 0, bufferSize, 0, &data);
+  memcpy(data, vertices, (size_t)bufferSize);
+  vkUnmapMemory(renderer->device, stagingBufferMemory);
+
+  // Copy data from staging buffer to vertex buffer
+  VkCommandBufferAllocateInfo allocInfo = {0};
+  allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+  allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+  allocInfo.commandPool = renderer->commandPool;
+  allocInfo.commandBufferCount = 1;
+
+  VkCommandBuffer commandBuffer;
+  vkAllocateCommandBuffers(renderer->device, &allocInfo, &commandBuffer);
+
+  VkCommandBufferBeginInfo beginInfo = {0};
+  beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+  beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+
+  vkBeginCommandBuffer(commandBuffer, &beginInfo);
+
+  VkBufferCopy copyRegion = {0};
+  copyRegion.size = bufferSize;
+  vkCmdCopyBuffer(commandBuffer, stagingBuffer, renderer->vertexBuffer, 1,
+                  &copyRegion);
+
+  vkEndCommandBuffer(commandBuffer);
+
+  VkSubmitInfo submitInfo = {0};
+  submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+  submitInfo.commandBufferCount = 1;
+  submitInfo.pCommandBuffers = &commandBuffer;
+
+  vkQueueSubmit(renderer->graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
+  vkQueueWaitIdle(renderer->graphicsQueue);
+
+  vkFreeCommandBuffers(renderer->device, renderer->commandPool, 1,
+                       &commandBuffer);
+  vkDestroyBuffer(renderer->device, stagingBuffer, NULL);
+  vkFreeMemory(renderer->device, stagingBufferMemory, NULL);
+
+  free(vertices);
+}
+
+void updateCircleRadius(VulkanRenderer *renderer) {
+  double currentTime = glfwGetTime();
+
+  // Update radius every second
+  if (currentTime - renderer->lastRadiusUpdate >= 1.0) {
+    // Calculate new radius using a sine wave for smooth animation
+    float time_factor = (float)(currentTime * 0.5); // Slow down the animation
+    float radius_range = MAX_RADIUS - MIN_RADIUS;
+    renderer->currentRadius =
+        MIN_RADIUS + radius_range * (0.5f + 0.5f * sinf(time_factor));
+
+    // Wait for any pending operations before updating buffer
+    vkDeviceWaitIdle(renderer->device);
+
+    // Update the vertex buffer with new radius
+    updateVertexBuffer(renderer, renderer->currentRadius);
+
+    renderer->lastRadiusUpdate = currentTime;
+
+    printf("Circle radius updated to: %.2f\n", renderer->currentRadius);
+  }
 }
 
 void createIndexBuffer(VulkanRenderer *renderer) {
@@ -1142,31 +1232,37 @@ void recordCommandBuffer(VulkanRenderer *renderer,
 }
 
 void drawFrame(VulkanRenderer *renderer) {
+  // Wait for the previous frame to finish
   vkWaitForFences(renderer->device, 1,
                   &renderer->inFlightFences[renderer->currentFrame], VK_TRUE,
                   UINT64_MAX);
 
   uint32_t imageIndex;
+  // Acquire an image from the swap chain
   VkResult result = vkAcquireNextImageKHR(
       renderer->device, renderer->swapChain, UINT64_MAX,
       renderer->imageAvailableSemaphores[renderer->currentFrame],
       VK_NULL_HANDLE, &imageIndex);
 
   if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-    // Handle swapchain recreation
+    // Swap chain is out of date (e.g., window resized), should recreate swap
+    // chain
     return;
   } else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
     fprintf(stderr, "Failed to acquire swap chain image!\n");
     return;
   }
 
+  // Reset the fence for the current frame
   vkResetFences(renderer->device, 1,
                 &renderer->inFlightFences[renderer->currentFrame]);
 
+  // Reset and record the command buffer for the current frame
   vkResetCommandBuffer(renderer->commandBuffers[renderer->currentFrame], 0);
   recordCommandBuffer(
       renderer, renderer->commandBuffers[renderer->currentFrame], imageIndex);
 
+  // Submit the recorded command buffer to the graphics queue
   VkSubmitInfo submitInfo = {0};
   submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
@@ -1194,6 +1290,7 @@ void drawFrame(VulkanRenderer *renderer) {
     return;
   }
 
+  // Present the rendered image to the screen
   VkPresentInfoKHR presentInfo = {0};
   presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
   presentInfo.waitSemaphoreCount = 1;
@@ -1208,12 +1305,14 @@ void drawFrame(VulkanRenderer *renderer) {
 
   if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR ||
       renderer->framebufferResized) {
+    // Swap chain needs to be recreated (e.g., window resized)
     renderer->framebufferResized = false;
-    // Handle swapchain recreation
+    // Handle swapchain recreation here if needed
   } else if (result != VK_SUCCESS) {
     fprintf(stderr, "Failed to present swap chain image!\n");
   }
 
+  // Advance to the next frame
   renderer->currentFrame = (renderer->currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
@@ -1240,6 +1339,10 @@ int initVulkan(VulkanRenderer *renderer, GLFWwindow *window) {
     return -1;
   if (createCommandPool(renderer) != 0)
     return -1;
+
+  // Initialize animation parameters
+  renderer->currentRadius = 0.5f; // Start with medium radius
+  renderer->lastRadiusUpdate = glfwGetTime();
 
   createVertexBuffer(renderer);
   createIndexBuffer(renderer);

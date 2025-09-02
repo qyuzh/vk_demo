@@ -27,6 +27,10 @@ int main() {
   // Main loop
   while (!glfwWindowShouldClose(window)) {
     glfwPollEvents();
+
+    // Update circle radius animation
+    updateCircleRadius(&renderer);
+
     drawFrame(&renderer);
   }
 
